@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Plant Green House</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
+        .card { border: 1px solid #ddd; padding: 20px; margin: 10px; border-radius: 8px; display: inline-block; width: 200px; }
+        #dashboard { display: none; } /* Sembunyikan dashboard di awal */
+        input { padding: 10px; margin: 5px; }
+        button { padding: 10px 20px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div id="loginForm">
+        <h2>Login Green House</h2>
+        <input type="email" id="email" placeholder="Email"><br>
+        <input type="password" id="password" placeholder="Password"><br>
+        <button id="loginBtn">Login</button>
+    </div>
+
+    <div id="dashboard">
+        <h1>Smart Plant Green House</h1>
+        
+        <div class="card">
+            <h3>Kelembaban Tanah</h3>
+            <div id="soilMoisture">--%</div>
+            <span id="soilStatus">Menunggu...</span>
+        </div>
+
+        <div class="card">
+            <h3>Tingkat Cahaya</h3>
+            <div id="lightLevel">--%</div>
+            <span id="lightStatus">Menunggu...</span>
+        </div>
+
+        <div class="card">
+            <h3>Gerakan (PIR)</h3>
+            <div id="motion">--</div>
+            <span id="motionStatus">Menunggu...</span>
+        </div>
+
+        <br><br>
+        <button id="logoutBtn">Logout</button>
+    </div>
+
+    <script type="module">
+        // Import library Firebase yang dibutuhkan
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
+        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+        // KONFIGURASI FIREBASE (WAJIB DIISI)
+        const firebaseConfig = {
+            apiKey: "API_KEY_KAMU",
+            authDomain: "PROJECT_ID.firebaseapp.com",
+            databaseURL: "https://PROJECT_ID.firebasedatabase.app",
+            projectId: "PROJECT_ID",
+            storageBucket: "PROJECT_ID.appspot.com",
+            messagingSenderId: "SENDER_ID",
+            appId: "APP_ID"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+
+        // ELEMEN HTML
+        const loginForm = document.getElementById("loginForm");
+        const dashboard = document.getElementById("dashboard");
+
+        // FUNGSI LOGIN
+        document.getElementById("loginBtn").addEventListener("click", () => {
+            const email = document.getElementById("email").value;
+            const pass = document.getElementById("password").value;
+
+            signInWithEmailAndPassword(auth, email, pass)
+                .then((userCredential) => {
+                    // Login Berhasil
+                    loginForm.style.display = "none";
+                    dashboard.style.display = "block";
+                    listenToSensors(); // Mulai baca sensor
+                })
+                .catch((error) => {
+                    alert("Login gagal: " + error.message);
+                });
+        });
+
+        // FUNGSI LOGOUT
+        document.getElementById("logoutBtn").addEventListener("click", () => {
+            signOut(auth).then(() => {
+                dashboard.style.display = "none";
+                loginForm.style.display = "block";
+            });
+        });
+
+        // FUNGSI BACA DATA SENSOR REALTIME
+        function listenToSensors() {
+            const sensorRef = ref(db, "greenhouse/sensors");
+            
+            onValue(sensorRef, (snapshot) => {
+                const d = snapshot.val();
+                if (d) {
+                    updateSoil(d.soilMoisture);
+                    updateLight(d.lightLevel);
+                    updateMotion(d.motion);
+                }
+            });
+        }
+
+        // UPDATE UI HELPER FUNCTIONS
+        function updateSoil(value) {
+            document.getElementById("soilMoisture").innerText = value + "%";
+            const status = value < 30 ? "Kering" : (value < 70 ? "Cukup" : "Basah");
+            document.getElementById("soilStatus").innerText = status;
+        }
+
+        function updateLight(value) {
+            document.getElementById("lightLevel").innerText = value + "%";
+            const status = value < 30 ? "Redup" : (value < 70 ? "Cukup" : "Terang");
+            document.getElementById("lightStatus").innerText = status;
+        }
+
+        function updateMotion(value) {
+            document.getElementById("motion").innerText = value ? "Terdeteksi" : "Tidak Terdeteksi";
+            const status = value ? "⚠️ Ada Gerakan" : "✅ Aman";
+            document.getElementById("motionStatus").innerText = status;
+        }
+
+    </script>
+</body>
+</html>
